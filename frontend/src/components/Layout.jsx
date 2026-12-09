@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { clearToken, getToken } from "../api.js";
 
@@ -7,10 +7,47 @@ export default function Layout() {
   const navigate = useNavigate();
   const signedIn = Boolean(getToken());
 
+  const [theme, setTheme] = useState(null);
+
   // start each page at the top (unless the link points to a section)
   useEffect(() => {
     if (!location.hash) window.scrollTo(0, 0);
   }, [location.pathname, location.hash]);
+
+  // resolve the starting theme: saved choice, else system preference
+  useEffect(() => {
+    let saved = null;
+    try {
+      saved = localStorage.getItem("theme");
+    } catch {
+      /* storage unavailable */
+    }
+    const preferred =
+      saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    setTheme(preferred);
+  }, []);
+
+  // apply the theme to <html> whenever it changes
+  useEffect(() => {
+    if (!theme) return;
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem("theme", theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+
+  function toggleTheme(e) {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.style.setProperty("--x", `${e.clientX}px`);
+    document.documentElement.style.setProperty("--y", `${e.clientY}px`);
+    if (document.startViewTransition) {
+      document.startViewTransition(() => setTheme(next));
+    } else {
+      setTheme(next);
+    }
+  }
 
   function signOut() {
     clearToken();
@@ -50,6 +87,17 @@ export default function Layout() {
               </Link>
             </>
           )}
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            <span className="theme-toggle-icon" aria-hidden="true">
+              <span className="icon-sun">☀</span>
+              <span className="icon-moon">☾</span>
+            </span>
+          </button>
         </nav>
       </header>
 
